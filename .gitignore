@@ -1,0 +1,22 @@
+# data & caches (never commit)
+data/
+*.fits
+*.fits.gz
+*.npz
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+# node / js
+node_modules/
+# env & secrets
+.env
+*.pem
+# build outputs
+server/stm-server
+dist/
+# editor swap files
+*.swp

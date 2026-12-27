@@ -1,0 +1,75 @@
+[
+ {
+  "slug": "eros",
+  "name": "Asteroid 433 Eros",
+  "ra": 64.5,
+  "dec": 20.3,
+  "size": 10,
+  "track": {
+   "target": "433 Eros",
+   "start": "2026-02-20",
+   "stop": "2026-02-23"
+  },
+  "why": "Bright near-Earth asteroid (V~10.7) imaged by SPHEREx in Feb 2026; moves ~3'/hour, so a follow-mode field.",
+  "caption": "A 34-km near-Earth asteroid, followed through SPHEREx's images. The frames are centred on Eros, so the asteroid stays put while the background stars stream past."
+ },
+ {
+  "slug": "3i-atlas",
+  "name": "Comet 3I/ATLAS",
+  "ra": 248.4,
+  "dec": -17.0,
+  "size": 10,
+  "track": {
+   "target": "C/2025 N1 (ATLAS)",
+   "start": "2025-08-07",
+   "stop": "2025-08-09"
+  },
+  "why": "Third known interstellar object; SPHEREx observed it in Aug 2025.",
+  "caption": "Only the third object ever seen coming from another star system, followed by SPHEREx for two days in August 2025. It is faint (about magnitude 17): look for the small smudge inside the circle in the 'Stacked on target' view. It is clearest in band D2, where it stands about 16 times above the noise."
+ },
+ {
+  "slug": "barnard",
+  "name": "Barnard's Star",
+  "ra": 269.44624,
+  "dec": 4.76856,
+  "size": 8,
+  "why": "Fastest proper-motion star in the sky (10.4\"/yr): ~1.7 SPHEREx pixels per year. Centred on its Feb 2026 position (Gaia DR3 proper motion).",
+  "caption": "The star with the fastest motion across our sky, just 6 light-years away. It is so bright in the infrared that SPHEREx saturates on it, so the pipeline can't measure its position. But in Difference mode the star splits orange to the north and blue to the south: it moved about 10 arcseconds north between the first and last visit."
+ },
+ {
+  "slug": "pleiades",
+  "name": "The Pleiades",
+  "ra": 56.75,
+  "dec": 24.12,
+  "size": 10,
+  "why": "Bright star cluster with nebulosity: lots of static stars, near the ecliptic.",
+  "caption": "A famous star cluster wrapped in dust. Nearly everything here stays perfectly still between visits, which makes it a good control field. The faint dots that do change are mostly asteroids crossing the ecliptic."
+ },
+ {
+  "slug": "orion",
+  "name": "Orion Nebula",
+  "ra": 83.82208,
+  "dec": -5.39111,
+  "size": 12,
+  "why": "Bright nebula: PAH 3.3 um emission, embedded young stars; spectrum showcase.",
+  "caption": "A stellar nursery 1,300 light-years away. Click the glowing gas to see organic (PAH) emission at 3.3 microns in its spectrum, one of the infrared fingerprints SPHEREx was built to measure."
+ },
+ {
+  "slug": "ngc1333",
+  "name": "NGC 1333",
+  "ra": 52.29,
+  "dec": 31.31,
+  "size": 12,
+  "why": "Dusty young cluster in Perseus: embedded protostars, ice absorption.",
+  "caption": "A cloud full of newborn stars. Light from stars behind the dust passes through frozen water and carbon dioxide, which leave dips in the spectrum near 3.0 and 4.3 microns."
+ },
+ {
+  "slug": "kapteyn",
+  "name": "Kapteyn's Star",
+  "ra": 77.98577,
+  "dec": -45.05987,
+  "size": 8,
+  "why": "Second-fastest proper motion of a bright star (8.6\"/yr), far from the ecliptic. Centred on its Feb 2026 position (Gaia DR3 proper motion).",
+  "caption": "An ancient star from the Milky Way's halo, racing past the Sun at about 245 km/s and shifting about 8.6 arcseconds a year. It is bright enough to saturate SPHEREx, but Difference mode shows it: orange (brighter now) to the south-east and blue (fainter now) to the north-west, matching the direction it moves."
+ }
+]

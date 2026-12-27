@@ -1,0 +1,16 @@
+aiobotocore==3.9.2
+astropy==8.0.1
+astroquery==0.4.11
+fsspec==2026.9.0
+matplotlib==3.11.2
+numpy==2.5.3
+photutils==3.0.0
+pillow==12.3.0
+pytest==9.1.1
+pyvo==1.9.1
+reproject==0.21.0
+requests==2.34.2
+ruff==0.16.10
+s3fs==2026.9.0
+scipy==1.18.1
+sep==1.4.1

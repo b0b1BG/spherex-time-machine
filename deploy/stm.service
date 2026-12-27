@@ -1,0 +1,19 @@
+# systemd unit for a small VPS: /etc/systemd/system/stm.service
+[Unit]
+Description=SPHEREx Sky Time Machine
+After=network-online.target
+
+[Service]
+User=stm
+WorkingDirectory=/opt/spherex-time-machine/server
+EnvironmentFile=-/opt/spherex-time-machine/.env
+Environment=STM_ROOT=/opt/spherex-time-machine STM_ADDR=127.0.0.1:8090 STM_TRUST_PROXY=1
+ExecStart=/opt/spherex-time-machine/server/stm-server
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/spherex-time-machine/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

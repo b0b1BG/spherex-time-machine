@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sky Time Machine · Slides</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#0b0f17; --fg:#e8edf6; --muted:#9aa6bb; --a:#56b4e9; --b:#e69f00; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:20px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .slide { position:absolute; inset:0; padding:5vh 6vw; display:none; flex-direction:column; justify-content:center; gap:2vh; }
+  .slide.on { display:flex; }
+  h1 { font-size:clamp(32px,5vw,64px); margin:0; letter-spacing:-.02em; }
+  h2 { font-size:clamp(26px,3.4vw,44px); margin:0; color:var(--a); }
+  p, li { font-size:clamp(17px,1.7vw,26px); color:var(--fg); max-width:62ch; }
+  .muted { color:var(--muted); }
+  .row { display:flex; gap:3vw; align-items:center; flex-wrap:wrap; }
+  .row > * { flex:1 1 300px; }
+  img.big { max-height:62vh; max-width:100%; border-radius:12px; border:1px solid #273149; background:#000; object-fit:contain; }
+  .k { color:var(--b); font-weight:700; }
+  .nav { position:fixed; right:16px; bottom:12px; color:var(--muted); font-size:14px; }
+  code { color:var(--b); }
+  ul { margin:0; padding-left:1.1em; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5vw; }
+  .grid3 figure { margin:0; } .grid3 img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; background:#000; }
+  figcaption { font-size:15px; color:var(--muted); }
+</style>
+</head>
+<body>
+<section class="slide on">
+  <p class="muted">NASA Space Apps · SPHEREx</p>
+  <h1>Sky Time Machine</h1>
+  <p>Watch the infrared sky change, and help find what moved.</p>
+  <p class="muted">Quick Release 2 + 3 data · 3 all-sky visits (Aug 2025 → Aug 2026)</p>
+</section>
+
+<section class="slide">
+  <h2>The problem</h2>
+  <ul>
+    <li>The sky changes: <span class="k">asteroids, comets, nearby stars</span> all move.</li>
+    <li>SPHEREx images the whole sky in <span class="k">102 infrared colours</span> every 6 months.</li>
+    <li>But the archive is an enormous pile of spectral images that only experts can compare.</li>
+  </ul>
+  <p class="muted">How can anyone, not just astronomers, see the sky change?</p>
+</section>
+
+<section class="slide">
+  <h2>The catch: every pixel sees a different colour</h2>
+  <div class="row">
+    <img class="big" src="/img/lvf.png" alt="Matched vs naive difference image">
+    <p>SPHEREx's <span class="k">Linear Variable Filter</span> changes wavelength across the detector.
+      Blink two visits taken at different wavelengths (right) and every star seems to change.
+      We only compare <span class="k">the same wavelength bins</span> (left).</p>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>The solution</h2>
+  <ul>
+    <li><b>Find</b> every exposure of a spot (IRSA TAP) → read only the needed bytes from NASA's AWS archive (~3 MB instead of 72 MB).</li>
+    <li><b>Match</b> by visit × 102 fine wavelength bins; one brightness stretch for all visits.</li>
+    <li><b>Compare</b>: blink, slider, swipe, difference, time-colour, follow-the-comet.</li>
+    <li><b>Explain</b>: known asteroids (JPL), fast stars (Gaia), click-for-spectrum.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>What you can see</h2>
+  <div class="grid3" id="gallery"></div>
+</section>
+
+<section class="slide">
+  <h2>What makes it different</h2>
+  <ul>
+    <li>Wavelength-matched blinking, plus a <span class="k">“why” toggle</span> showing the naive version.</li>
+    <li><span class="k">Time-colour</span> composites: unchanged sky adds up to white, movers show in colour.</li>
+    <li>Real movers must show up in <span class="k">≥ 2 detectors at once</span>, which removes most glitches.</li>
+    <li><span class="k">Did it move?</span> game: votes are weighted by each player's accuracy on known-answer images.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Next steps</h2>
+  <ul>
+    <li>Whole-sky time tiles (HiPS) so you can scroll the sky in time.</li>
+    <li>Report export to the Minor Planet Center for promoted candidates.</li>
+    <li>Artifact classifier trained on game votes · variable-star light curves.</li>
+  </ul>
+  <p class="muted">Data: SPHEREx QR2 doi:10.26131/IRSA652 · QR3 doi:10.26131/IRSA662 (NASA/JPL-Caltech, IRSA). JPL SSD, ESA Gaia, CDS.</p>
+</section>
+
+<div class="nav"><span id="n"></span> · ← →</div>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = 0;
+  const show = (k) => { i = Math.max(0, Math.min(slides.length - 1, k)); slides.forEach((s, j) => s.classList.toggle('on', j === i)); document.getElementById('n').textContent = `${i + 1}/${slides.length}`; };
+  addEventListener('keydown', (e) => { if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) show(i + 1); if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1); });
+  addEventListener('click', (e) => show(e.clientX > innerWidth / 2 ? i + 1 : i - 1));
+  show(0);
+  fetch('/api/featured').then((r) => r.json()).then(async (f) => {
+    const g = document.getElementById('gallery');
+    for (const x of f.featured.filter((x) => x.field_id).slice(0, 6)) {
+      const m = await fetch(`/fields/${x.field_id}/manifest.json`).then((r) => r.json()).catch(() => null);
+      const b = m && (m.bands.find((b) => b.id === 'D2') || m.bands[0]);
+      const fig = document.createElement('figure');
+      const img = document.createElement('img');
+      img.src = b && b.gif ? `/fields/${x.field_id}/${b.gif}` : `/fields/${x.field_id}/colour.webp`;
+      img.alt = x.name;
+      const cap = document.createElement('figcaption');
+      cap.textContent = x.name;
+      fig.append(img, cap);
+      g.append(fig);
+    }
+  }).catch(() => {});
+</script>
+</body>
+</html>
