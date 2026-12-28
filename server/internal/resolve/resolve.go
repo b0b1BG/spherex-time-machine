@@ -1,7 +1,3 @@
-// Package resolve turns object names into coordinates.
-//
-// Stars, galaxies, nebulae: CDS Sesame (SIMBAD/NED/VizieR).
-// Asteroids and comets:     JPL Horizons (geocentric position *now*).
 package resolve
 
 import (
@@ -55,8 +51,6 @@ func New() *Resolver {
 	}
 }
 
-// Resolve tries Sesame first, then Horizons. Results are cached in memory
-// (fixed objects for a day, moving objects for an hour).
 func (r *Resolver) Resolve(ctx context.Context, name string) (*Result, error) {
 	key := strings.ToLower(strings.TrimSpace(name))
 	r.mu.Lock()
@@ -137,7 +131,7 @@ func (r *Resolver) horizons(ctx context.Context, name string) (*Result, error) {
 	q := url.Values{}
 	q.Set("format", "json")
 	cmd := name
-	if strings.Contains(name, "/") { // comets: pick the current apparition
+	if strings.Contains(name, "/") {
 		cmd = "DES=" + strings.SplitN(name, " (", 2)[0] + ";CAP;NOFRAG"
 	} else if _, err := strconv.Atoi(strings.TrimSpace(name)); err == nil {
 		cmd = strings.TrimSpace(name) + ";"

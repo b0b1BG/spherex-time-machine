@@ -1,4 +1,3 @@
-// Candidates page: unknown movers ranked by reliability-weighted votes.
 import { api, fieldURL } from "./api.js";
 import { TanWCS, fmtRA, fmtDec } from "./wcs.js";
 import { h, loadImage } from "./util.js";
@@ -42,7 +41,6 @@ export async function renderCandidates(main) {
       h("td", { class: "small" }, Object.entries(votes).map(([k, v]) => `${k} ${v}`).join(" · ") || "—"),
       h("td", {}, r.voters ? `${Math.round(r.agreement * 100)}% moved` : "—"),
       h("td", {}, r.first_spotter || "—")));
-    // thumbnail from the deep stack
     (async () => {
       if (!manifests.has(r.field_id)) manifests.set(r.field_id, api.manifest(r.field_id));
       const m = await manifests.get(r.field_id);

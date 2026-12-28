@@ -2,7 +2,6 @@ package fieldid
 
 import "testing"
 
-// Expected values produced by: python -c "from pipeline.field import field_id; print(field_id(...))"
 func TestIDMatchesPython(t *testing.T) {
 	t.Setenv("STM_COLLECTIONS", "spherex_qr2,spherex_qr3")
 	cases := []struct {

@@ -1,4 +1,3 @@
-# crontab -e (user stm). Weekly "new this week" refresh after IRSA's Monday release, nightly backup, cache cleanup.
 30 6 * * 2  cd /opt/spherex-time-machine && .venv/bin/python -m pipeline weekly --n 3 >> data/weekly.log 2>&1
 15 3 * * *  sqlite3 /opt/spherex-time-machine/data/stm.db ".backup '/opt/spherex-time-machine/data/backup/stm-$(date +\%F).db'"
 45 3 * * 0  find /opt/spherex-time-machine/data/cache/cutouts -type f -atime +30 -delete

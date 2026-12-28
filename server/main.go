@@ -1,4 +1,3 @@
-// Command server is the SPHEREx Sky Time Machine API + static file server.
 package main
 
 import (

@@ -1,5 +1,3 @@
-"""Find SPHEREx Level 2 exposures covering a sky position (IRSA TAP)."""
-
 from __future__ import annotations
 
 import logging
@@ -23,10 +21,6 @@ WHERE CONTAINS(POINT('ICRS', {ra:.7f}, {dec:.7f}), s_region) = 1
 
 
 def query_exposures(ra: float, dec: float, collections: tuple[str, ...] = COLLECTIONS) -> list[dict]:
-    """Every exposure (one row per obs_id + detector) whose footprint contains (ra, dec).
-
-    Sorted by time. Cached on disk so a field is only ever queried once.
-    """
     if not (0 <= ra < 360 and -90 <= dec <= 90):
         raise ValueError(f"bad coordinates {ra}, {dec}")
 

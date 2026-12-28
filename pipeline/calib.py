@@ -1,5 +1,3 @@
-"""Cleaning: flag masking, zodiacal light removal, residual background."""
-
 from __future__ import annotations
 
 import numpy as np
@@ -10,11 +8,6 @@ from .fetch import Cutout
 
 
 def clean(c: Cutout) -> tuple[np.ndarray, np.ndarray]:
-    """Return (image, variance) with bad pixels set to NaN and zodi subtracted.
-
-    A constant sigma-clipped sky offset is also removed so frames from different
-    epochs share the same zero point. Extended emission (nebulae) is kept.
-    """
     bad = (c.flags & BAD_FLAG_MASK) != 0
     img = (c.image - c.zodi).astype(np.float32)
     var = c.variance.astype(np.float32)
@@ -31,7 +24,6 @@ def clean(c: Cutout) -> tuple[np.ndarray, np.ndarray]:
 
 
 def local_background(img: np.ndarray, box: int = 24) -> np.ndarray:
-    """Smooth background (sep) for point-source detection; NaN-safe."""
     data = np.ascontiguousarray(np.nan_to_num(img, nan=0.0), dtype=np.float32)
     mask = ~np.isfinite(img)
     box = max(8, min(box, min(img.shape) // 2))

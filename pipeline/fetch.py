@@ -1,11 +1,3 @@
-"""Locate SPHEREx Level 2 files on AWS Open Data and extract cutouts.
-
-Files live at s3://nasa-irsa-spherex/<qrN>/level2/<group>/<version>/<det>/
-level2_<obs_id>D<det>_spx_<version>.fits. We list each (group, det) folder once
-(cached) and read only the rows we need with astropy's lazy `.section`, so a
-cutout costs a few MB of range requests instead of a 72 MB download.
-"""
-
 from __future__ import annotations
 
 import json
@@ -47,9 +39,8 @@ def _version_date(version_dir: str) -> str:
 
 
 def s3_path(collection: str, obs_id: str, det: int) -> str | None:
-    """S3 key (bucket-relative) of the Level 2 file, newest processing version wins."""
-    release = collection.replace("spherex_", "")  # qr2, qr3
-    group = obs_id.rsplit("_", 2)[0]  # 2025W34_1B_0278_1 -> 2025W34_1B
+    release = collection.replace("spherex_", "")
+    group = obs_id.rsplit("_", 2)[0]
 
     def listing() -> dict[str, str]:
         fs = _s3()
@@ -76,18 +67,17 @@ def s3_path(collection: str, obs_id: str, det: int) -> str | None:
 
 @dataclass
 class Cutout:
-    image: np.ndarray  # MJy/sr, zodi NOT yet subtracted
+    image: np.ndarray
     flags: np.ndarray
     variance: np.ndarray
     zodi: np.ndarray
-    wave: np.ndarray  # per-pixel central wavelength (um)
-    bandwidth: np.ndarray  # per-pixel bandwidth (um)
+    wave: np.ndarray
+    bandwidth: np.ndarray
     wcs: WCS
     meta: dict
 
 
 def _wave_wcs(hdr: fits.Header, hdul: fits.HDUList) -> WCS:
-    # The 'W' alternate WCS is a -TAB lookup into the WCS-WAVE extension.
     h = hdr.copy()
     for k in list(h.keys()):
         if re.match(r"^(A|B|AP|BP)_(\d+_\d+|ORDER)$", k):
@@ -106,7 +96,6 @@ def _read_cutout(s3key: str, ra: float, dec: float, half_px: int) -> dict:
         cx, cy = int(np.round(x)), int(np.round(y))
         x0, x1, y0, y1 = cx - half_px, cx + half_px + 1, cy - half_px, cy + half_px + 1
         size = 2 * half_px + 1
-        # Clip to detector, remember where the clipped region lands in the padded cutout.
         sx0, sx1, sy0, sy1 = max(x0, 0), min(x1, nx), max(y0, 0), min(y1, ny)
         if sx1 <= sx0 or sy1 <= sy0:
             raise ValueError("target not on detector")
@@ -114,7 +103,7 @@ def _read_cutout(s3key: str, ra: float, dec: float, half_px: int) -> dict:
         out = {}
         for ext, fill, dtype in (
             ("IMAGE", np.nan, np.float32),
-            ("FLAGS", 1 << 9, np.int32),  # pad = MISSING_DATA
+            ("FLAGS", 1 << 9, np.int32),
             ("VARIANCE", np.nan, np.float32),
             ("ZODI", np.nan, np.float32),
         ):
@@ -147,10 +136,6 @@ def _read_cutout(s3key: str, ra: float, dec: float, half_px: int) -> dict:
 
 
 def get_cutout(s3key: str, ra: float, dec: float, size_arcmin: float) -> Cutout:
-    """Cutout of `size_arcmin` (plus a margin for reprojection) centred on (ra, dec).
-
-    Cached on disk as .npz + .json keyed on (file, ra, dec, size).
-    """
     half_px = int(np.ceil(size_arcmin * 60 / 2 / NATIVE_PIXEL_ARCSEC)) + 4
     key = cache_key(s3key, round(ra, 5), round(dec, 5), half_px)
     d = Path(CACHE_DIR) / "cutouts" / key[:2]

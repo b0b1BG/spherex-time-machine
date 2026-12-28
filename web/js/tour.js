@@ -1,4 +1,3 @@
-// 30-second first-visit tour of the field view.
 import { h, store } from "./util.js";
 
 const STEPS = [

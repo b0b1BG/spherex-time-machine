@@ -1,5 +1,3 @@
-"""Build every web product for one field: the orchestrator."""
-
 from __future__ import annotations
 
 import hashlib
@@ -75,7 +73,6 @@ def clamp_size(size_arcmin: float) -> float:
 
 
 def field_id(ra: float, dec: float, size_arcmin: float) -> str:
-    """Stable ID: same (rounded) request -> same cached products."""
     key = f"{ra % 360:.4f},{dec:.4f},{round(clamp_size(size_arcmin) * 2) / 2:.1f},{','.join(sorted(COLLECTIONS))}"
     return "f" + hashlib.sha1(key.encode()).hexdigest()[:12]
 
@@ -116,7 +113,6 @@ def _stack_var(vars_: list[np.ndarray]) -> np.ndarray:
         warnings.simplefilter("ignore", RuntimeWarning)
         v = np.stack(vars_)
         n = np.isfinite(v).sum(0).clip(1)
-        # variance of a median ~ (pi/2) * mean_var / N
         return (np.pi / 2 * np.nanmean(v, 0) / n).astype(np.float32)
 
 
@@ -126,9 +122,6 @@ def _shift(img: np.ndarray, dy: float, dx: float) -> np.ndarray:
     m = ndimage.shift(mask.astype(np.float32), (dy, dx), order=1, mode="constant", cval=1) > 0.01
     out[m] = np.nan
     return out.astype(np.float32)
-
-
-# --------------------------------------------------------------------------- build
 
 
 def build_field(
@@ -163,7 +156,6 @@ def build_field(
     if not rows:
         raise RuntimeError("No SPHEREx exposures cover this position yet.")
 
-    # ---------------------------------------------------------------- fetch
     progress(2, N, f"Fetching {len(rows)} cutouts from AWS Open Data")
     dropped: list[dict] = []
 
@@ -173,7 +165,7 @@ def build_field(
             if key is None:
                 return r, None, "file not found on S3"
             return r, get_cutout(key, ra, dec, size), None
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return r, None, f"fetch failed: {exc}"
 
     done = 0
@@ -203,7 +195,6 @@ def build_field(
         raise RuntimeError("All exposures were unusable for this field.")
     log.info("using %d exposures, dropped %d", len(results), len(dropped))
 
-    # --------------------------------------------------- epochs & wavelengths
     progress(3, N, "Grouping exposures into epochs and wavelength bins")
     epochs_lbl = cluster_epochs([c.meta["mjd_avg"] for _, c in results])
     exposures: list[dict] = []
@@ -246,12 +237,10 @@ def build_field(
 
     grid, shape = field_grid(ra, dec, size)
 
-    # -------------------------------------------- known objects (for labels)
     progress(4, N, "Looking up known asteroids, comets (JPL) and fast stars (Gaia)")
     sb = known_small_bodies(exposures, ra, dec, size)
     gaia = gaia_movers(ra, dec, size)
 
-    # ---------------------------------------------------- per band products
     bands_out = []
     stacks: dict[str, dict[int, np.ndarray]] = {}
     stack_vars: dict[str, dict[int, np.ndarray]] = {}
@@ -269,7 +258,6 @@ def build_field(
             imgs.append(to_grid(img, c.wcs, grid, shape))
             vars_.append(to_grid(var, c.wcs, grid, shape))
 
-        # Wavelength matching: only fine bins observed in every epoch go in the stacks.
         bins_by_epoch: dict[int, set[int]] = defaultdict(set)
         for e in exps:
             bins_by_epoch[e["epoch"]].add(e["fine_bin"])
@@ -282,7 +270,6 @@ def build_field(
                 idx = [i for i in idx if _exps[i]["fine_bin"] in _common]
             return idx
 
-        # first-pass stacks, then astrometric check against them
         for it in range(2):
             ep_stack = {}
             for ep in sorted(bins_by_epoch):
@@ -295,7 +282,6 @@ def build_field(
             for i, e in enumerate(exps):
                 dy, dx = measure_shift(imgs[i], ref)
                 e["shift_px"] = [round(dx, 2), round(dy, 2)]
-                # 0.3 native px = 0.6 grid px
                 if math.hypot(dx, dy) > 0.6 and math.hypot(dx, dy) < 3:
                     imgs[i] = _shift(imgs[i], -dy, -dx)
                     vars_[i] = _shift(vars_[i], -dy, -dx)
@@ -331,13 +317,11 @@ def build_field(
         save_webp(to_gray(deep, st), bdir / "deep.webp")
         band_rec["deep"] = f"{band}/deep.webp"
 
-        # individual exposures (needed for fast movers)
         for i, e in enumerate(exps):
             fn = e["obs_id"] + ".webp"
             save_webp(to_gray(imgs[i], st), bdir / "exp" / fn)
             e["image"] = f"{band}/exp/{fn}"
 
-        # differences between epochs (consecutive + first->last)
         eps = sorted(ep_stack)
         pairs = list(zip(eps[:-1], eps[1:], strict=True))
         if len(eps) > 2:
@@ -351,24 +335,19 @@ def build_field(
             )
             if band in ("D1", "D2", "D3", "D4"):
                 rawdiff = ep_stack[b] / scale - ep_stack[a]
-                # VARIANCE underestimates the noise of stacked, resampled data: use the
-                # measured scatter of the map itself.
                 rms = band_rec["diffs"][-1]["stats"].get("robust_rms") or 1.0
                 for d in find_dipoles(sig / max(rms, 1.0), thresh=6.0):
                     d.update(band=band, a=a, b=b)
-                    # reject PSF-mismatch residuals of bright stars: the change must be a
-                    # sizeable fraction of the local brightness
                     xy = d.get("to_xy") or d["xy"]
                     iy, ix = int(round(xy[1])), int(round(xy[0]))
                     if not (0 <= iy < deep.shape[0] and 0 <= ix < deep.shape[1]):
-                        continue  # SEP can report centroids outside the image
+                        continue
                     loc = float(np.nanmax(deep[max(iy - 2, 0) : iy + 3, max(ix - 2, 0) : ix + 3]))
                     chg = abs(float(rawdiff[iy, ix])) if np.isfinite(rawdiff[iy, ix]) else 0.0
                     d["change_frac"] = round(chg / loc, 3) if loc > 0 else None
                     if loc <= 0 or chg / loc > 0.25:
                         slow_raw.append(d)
 
-        # time-colour composites
         frames = [ep_stack[e] for e in eps]
         if len(frames) >= 2:
             save_webp(to_timecolour(frames, st, "rgb"), bdir / "timecolour_rgb.webp")
@@ -381,7 +360,6 @@ def build_field(
             )
             band_rec["gif"] = f"{band}/blink.gif"
 
-        # LVF demo: same-epoch-pair naive (most different wavelength) vs matched (closest)
         if len(eps) >= 2:
             ea = [i for i, e in enumerate(exps) if e["epoch"] == eps[0]]
             eb = [i for i, e in enumerate(exps) if e["epoch"] == eps[1]]
@@ -394,7 +372,6 @@ def build_field(
                     "naive": [exps[ni]["key"], exps[nj]["key"]],
                 }
 
-        # fast movers: exposure minus its epoch stack
         for i, e in enumerate(exps):
             s = ep_stack.get(e["epoch"])
             if s is None:
@@ -408,11 +385,11 @@ def build_field(
                 x, y = float(o["x"]), float(o["y"])
                 iy, ix = int(round(y)), int(round(x))
                 if not (0 <= iy < resid.shape[0] and 0 <= ix < resid.shape[1]):
-                    continue  # SEP can report centroids outside the image
+                    continue
                 peak = float(resid[iy, ix]) if np.isfinite(resid[iy, ix]) else 0.0
                 base = float(s[iy, ix]) if np.isfinite(s[iy, ix]) else 0.0
                 if base > 0 and peak < 0.5 * base:
-                    continue  # colour residual of a static star
+                    continue
                 snr = float(o["peak"] / max(np.nanmedian(err), 1e-12))
                 r_, d_ = _pix_to_world(grid, x, y)
                 all_dets.append(
@@ -428,22 +405,18 @@ def build_field(
         bands_out.append(band_rec)
         del imgs, vars_
 
-    # ------------------------------------------------ colour composite (hero)
     progress(6, N, "Rendering colour composite")
     colour = _colour_composite(stacks, tmp_out)
 
-    # ---------------------------------------------------- motion candidates
     progress(7, N, "Detecting and linking moving objects")
     candidates, known_out = _candidates(
         all_dets, slow_raw, exposures, sb, gaia, grid, epochs, stacks
     )
 
-    # -------------------------------------------------------------- spectra
     progress(8, N, "Extracting spectra")
     sources = _source_list(stacks, grid, candidates)
     spectra = _spectra(sources, exposures, cut_by_key, work, grid)
 
-    # ------------------------------------------------------------ manifest
     progress(9, N, "Writing manifest")
     manifest = {
         "id": fid,
@@ -496,9 +469,6 @@ def build_field(
     return out / "manifest.json"
 
 
-# --------------------------------------------------------------------------- helpers
-
-
 def _colour_composite(stacks: dict, out: Path) -> dict | None:
     from PIL import Image
 
@@ -526,11 +496,8 @@ def _candidates(all_dets, slow_raw, exposures, sb, gaia, grid, epochs, stacks):
     cands: list[dict] = []
     known_sb_detected: set[str] = set()
 
-    # --- fast movers
     merged = merge_simultaneous(all_dets)
     moving = remove_static(merged)
-    # All six detectors see the same sky at the same moment, so a real object is
-    # detected in several bands of one exposure; cosmic rays and glitches hit one.
     multiband = [d for d in moving if len(d.bands) >= 2]
     tracks = link_tracklets(multiband, pixscale, max_dt_days=1.0)
     by_obs_sb: dict[str, list[dict]] = defaultdict(list)
@@ -550,9 +517,9 @@ def _candidates(all_dets, slow_raw, exposures, sb, gaia, grid, epochs, stacks):
     for tr in tracks:
         rate, rms, pa = track_rate(tr)
         if len(tr) == 2 and min(d.snr for d in tr) < 6:
-            continue  # weak pairs are mostly chance alignments
+            continue
         if len(tr) == 2 and rms == 0.0 and max(d.mjd for d in tr) - min(d.mjd for d in tr) > 0.5:
-            continue  # two sightings far apart in time can't confirm a straight line
+            continue
         matches = [m for m in (match_sb(d) for d in tr) if m]
         names = [m["name"] for m in matches]
         label = {"status": "unknown", "name": None}
@@ -580,7 +547,6 @@ def _candidates(all_dets, slow_raw, exposures, sb, gaia, grid, epochs, stacks):
                 "label": label,
             }
         )
-    # single detections that coincide with a known object are still useful overlays
     single_known = []
     for d in moving:
         if id(d) in in_track:
@@ -590,7 +556,6 @@ def _candidates(all_dets, slow_raw, exposures, sb, gaia, grid, epochs, stacks):
             known_sb_detected.add(m["name"])
             single_known.append({"name": m["name"], "ra": d.ra, "dec": d.dec, "obs_id": d.obs_id, "snr": round(d.snr, 1)})
 
-    # --- slow movers & brightness changes (merge across bands)
     groups: list[dict] = []
     for d in slow_raw:
         xy = d.get("to_xy") or d["xy"]
@@ -606,7 +571,7 @@ def _candidates(all_dets, slow_raw, exposures, sb, gaia, grid, epochs, stacks):
     for g in groups:
         g["bands"] = sorted(set(g["bands"]))
         if len(g["bands"]) < 2:
-            continue  # a real change shows up in more than one band
+            continue
         ea, eb = epochs[g["a"]], epochs[g["b"]]
         mid_a = 0.5 * (ea["mjd_start"] + ea["mjd_end"])
         mid_b = 0.5 * (eb["mjd_start"] + eb["mjd_end"])
@@ -655,7 +620,6 @@ def _candidates(all_dets, slow_raw, exposures, sb, gaia, grid, epochs, stacks):
     for i, c in enumerate(cands):
         c["id"] = f"c{i + 1:03d}"
 
-    # known objects for overlays
     sb_out = []
     seen = set()
     for e in exposures:
@@ -680,7 +644,6 @@ def _candidates(all_dets, slow_raw, exposures, sb, gaia, grid, epochs, stacks):
 
 
 def _source_list(stacks, grid, candidates, n_max: int = 80) -> list[dict]:
-    """Bright static sources (+ candidate positions) to precompute spectra for."""
     bands = [b for b in ("D1", "D2", "D3") if b in stacks] or list(stacks)
     deep = np.nansum([_nanstack(list(stacks[b].values())) for b in bands], axis=0)
     bg = local_background(deep, box=24)
@@ -701,7 +664,6 @@ def _source_list(stacks, grid, candidates, n_max: int = 80) -> list[dict]:
 
 
 def spectrum_from_arrays(points, exposures_by_key, cut_lookup, band_arrays, grid) -> dict[str, list]:
-    """points: list of {id, ra, dec, x, y}. Returns id -> list of spectral samples."""
     res: dict[str, list] = {p["id"]: [] for p in points}
     for band, (imgs, vars_, keys) in band_arrays.items():
         for i, key in enumerate(keys):
@@ -737,7 +699,6 @@ def _spectra(sources, exposures, cut_by_key, work: Path, grid) -> dict:
 
 
 def spectrum_at(fid: str, ra: float, dec: float, out_root: Path = FIELDS_DIR) -> dict:
-    """On-demand spectrum for any position inside an already-built field."""
     manifest = json.loads((Path(out_root) / fid / "manifest.json").read_text())
     work = Path(CACHE_DIR) / "aligned" / fid
     g = manifest["grid"]
@@ -759,7 +720,7 @@ def spectrum_at(fid: str, ra: float, dec: float, out_root: Path = FIELDS_DIR) ->
         e = by_key.get(key)
         try:
             return get_cutout(e["s3key"], manifest["ra"], manifest["dec"], manifest["size_arcmin"]) if e else None
-        except Exception:  # noqa: BLE001 - fall back to the exposure's centre wavelength
+        except Exception:
             return None
 
     samples = spectrum_from_arrays(pt, by_key, lookup, band_arrays, grid)["p"]

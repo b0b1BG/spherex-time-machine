@@ -1,5 +1,3 @@
-"""Unit tests for the pure (offline) parts of the pipeline."""
-
 from __future__ import annotations
 
 import math
@@ -31,11 +29,10 @@ from pipeline.spectrum import aperture_flux
 from pipeline.wave import cluster_epochs, common_fine_bins, fine_bin, fine_bin_edges
 
 
-# ------------------------------------------------------------------ wavelength
 def test_fine_bin_edges_and_monotonic():
     assert fine_bin("D1", 0.75) == 0
     assert fine_bin("D1", 1.1099) == 16
-    assert fine_bin("D1", 5.0) == 16  # clamped
+    assert fine_bin("D1", 5.0) == 16
     bins = [fine_bin("D4", w) for w in np.linspace(2.42, 3.82, 200)]
     assert bins == sorted(bins)
     lo, hi = fine_bin_edges("D4", 3)
@@ -55,14 +52,13 @@ def test_cluster_epochs():
 
 def test_common_fine_bins():
     assert common_fine_bins({0: {1, 2, 3, 4}, 1: {2, 3, 4, 9}}) == {2, 3, 4}
-    assert common_fine_bins({0: {1, 2}, 1: {2, 3}}) is None  # too few overlap
+    assert common_fine_bins({0: {1, 2}, 1: {2, 3}}) is None
 
 
-# ------------------------------------------------------------------ field ids
 def test_field_id_stable_and_rounded():
     a = field_id(56.75, 24.12, 10)
-    assert a == field_id(56.75000001, 24.12000001, 10.1)  # rounding
-    assert a == field_id(56.75 + 360, 24.12, 10)  # RA wraps
+    assert a == field_id(56.75000001, 24.12000001, 10.1)
+    assert a == field_id(56.75 + 360, 24.12, 10)
     assert a != field_id(56.76, 24.12, 10)
     assert a.startswith("f") and len(a) == 13
 
@@ -73,7 +69,6 @@ def test_clamp_size():
     assert clamp_size(12) == 12
 
 
-# ------------------------------------------------------------------ grid
 def test_field_grid_centre_and_roundtrip():
     w, shape = field_grid(56.75, 24.12, 10)
     assert shape[0] % 2 == 1
@@ -82,7 +77,6 @@ def test_field_grid_centre_and_roundtrip():
     assert abs(ra - 56.75) < 1e-9 and abs(dec - 24.12) < 1e-9
     g = grid_wcs_json(w, shape)
     assert g["naxis"] == [shape[1], shape[0]] and g["flip_y"] is True
-    # east is left (RA increases to smaller x)
     ra2, _ = w.pixel_to_world_values(c - 10, c)
     assert ra2 > 56.75
 
@@ -98,7 +92,6 @@ def test_measure_shift_recovers_offset():
     assert round(dy) == -2 and round(dx) == 1
 
 
-# ------------------------------------------------------------------ diff
 def test_significance_cancels_static_and_finds_change():
     rng = np.random.default_rng(0)
     a = rng.normal(0, 1, (50, 50)).astype(np.float32)
@@ -118,7 +111,6 @@ def test_flux_ratio_clipped():
     assert abs(flux_ratio(a, a * 1.2) - 1.2) < 1e-9
 
 
-# ------------------------------------------------------------------ render
 def test_stretch_same_for_all_frames():
     ref = np.linspace(0, 100, 10000).reshape(100, 100)
     s = stretch_from(ref)
@@ -129,19 +121,17 @@ def test_stretch_same_for_all_frames():
 
 def test_diverging_is_black_in_noise():
     im = np.asarray(to_diverging(np.array([[0.5, -1.5], [10, -10]])))
-    assert im[1, 0].sum() == 0 and im[1, 1].sum() == 0  # flipped rows: noise row is last
-    assert im[0, 0][0] > im[0, 0][2]  # positive = orange
-    assert im[0, 1][2] > im[0, 1][0]  # negative = blue
+    assert im[1, 0].sum() == 0 and im[1, 1].sum() == 0
+    assert im[0, 0][0] > im[0, 0][2]
+    assert im[0, 1][2] > im[0, 1][0]
 
 
-# ------------------------------------------------------------------ detection
 def _det(x, y, mjd, obs, snr=10, bands=("D1",)):
     cosd = math.cos(math.radians(24.12))
     return Detection(x, y, 56.75 - x * 3.075 / 3600 / cosd, 24.12 + y * 3.075 / 3600, mjd, snr, 1.0, obs, list(bands))
 
 
 def test_link_linear_track_and_reject_noise():
-    # an asteroid moving 2 px per 0.05 day (~5"/h) seen in 4 exposures, plus random junk
     dets = [_det(10 + 2 * i, 20 + i, 1000 + 0.05 * i, f"o{i}") for i in range(4)]
     dets += [_det(60, 5, 1000.02, "x1"), _det(5, 70, 1000.13, "x2")]
     tracks = link_tracklets(dets, 3.075)
@@ -172,10 +162,9 @@ def test_merge_handles_zero_snr():
     assert len(merge_simultaneous(dets)) == 1
 
 
-# ------------------------------------------------------------------ spectrum
 def test_aperture_flux_point_source():
     img = np.zeros((40, 40), np.float32)
-    img[20, 20] = 1.0  # 1 MJy/sr in one pixel
+    img[20, 20] = 1.0
     var = np.full_like(img, 1e-4)
     f, e = aperture_flux(img, var, 20, 20)
     omega = (3.075 / 206264.806) ** 2
@@ -183,7 +172,6 @@ def test_aperture_flux_point_source():
     assert e > 0
 
 
-# ------------------------------------------------------------------ known objects
 def test_sexagesimal_format_and_parse():
     assert _sexa_ra(56.75) == "03-47-00.00"
     assert _sexa_dec(-0.5) == "-00-30-00.00"
@@ -207,10 +195,9 @@ def test_group_times():
 
 def test_may_enter_field():
     obj = {"ra": 10.0, "dec": 0.0, "ra_rate": 36.0, "dec_rate": 0.0, "err_arcsec": 0, "mjd": 100.0}
-    # moves 0.01 deg/h east: reaches RA 10.5 after 50 h
     assert may_enter_field(obj, [100 + 50 / 24], 10.5, 0.0, 0.05)
     assert not may_enter_field(obj, [100.0], 10.5, 0.0, 0.05)
-    assert may_enter_field({"name": "x"}, [100.0], 50, 0, 0.05)  # no position -> keep
+    assert may_enter_field({"name": "x"}, [100.0], 50, 0, 0.05)
 
 
 def test_track_point_in_footprint():
@@ -220,4 +207,4 @@ def test_track_point_in_footprint():
     assert len(poly) == 5
     assert _inside(poly, 60.4, 22.5)
     assert not _inside(poly, 64.5, 20.3)
-    assert _inside(_parse_polygon("POLYGON ICRS 359 -1 1 -1 1 1 359 1"), 0.2, 0.1)  # wraps RA 0
+    assert _inside(_parse_polygon("POLYGON ICRS 359 -1 1 -1 1 1 359 1"), 0.2, 0.1)

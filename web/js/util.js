@@ -7,7 +7,7 @@ export function h(tag, attrs = {}, ...children) {
     if (v === false || v == null) continue;
     if (k === "class") el.className = v;
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "html") el.innerHTML = v; // only ever used with static strings
+    else if (k === "html") el.innerHTML = v;
     else el.setAttribute(k, v === true ? "" : v);
   }
   for (const c of children.flat()) {
@@ -35,7 +35,7 @@ export const store = {
     try { const v = localStorage.getItem("stm." + k); return v == null ? def : JSON.parse(v); } catch { return def; }
   },
   set(k, v) {
-    try { localStorage.setItem("stm." + k, JSON.stringify(v)); } catch { /* private mode */ }
+    try { localStorage.setItem("stm." + k, JSON.stringify(v)); } catch {}
   },
 };
 
@@ -43,7 +43,6 @@ export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: r
 
 export function cbMode() { return document.documentElement.dataset.cb === "1"; }
 
-// Okabe-Ito: distinguishable for the common forms of colour blindness.
 export const EPOCH_COLOURS = ["#e69f00", "#56b4e9", "#009e73", "#cc79a7", "#f0e442", "#0072b2"];
 
 export function loadImage(src) {

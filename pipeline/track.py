@@ -1,11 +1,3 @@
-"""Follow-the-object mode: frames re-centred on a comet/asteroid's ephemeris.
-
-Every exposure that contains the object is cut out around the object's predicted
-position at that exposure's time and resampled onto a grid centred on it, so the
-object stays still and the stars stream past. A median of all frames ("stacked on
-target") sharpens the object and suppresses the stars.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -73,7 +65,6 @@ def _parse_polygon(s_region: str) -> list[tuple[float, float]]:
 
 
 def _inside(poly: list[tuple[float, float]], ra: float, dec: float) -> bool:
-    """Point-in-polygon on the tangent plane at the point (fine for ~4 deg footprints)."""
     r0, d0 = np.radians(ra), np.radians(dec)
 
     def proj(a: float, d: float) -> tuple[float, float]:
@@ -95,11 +86,6 @@ def _sep_deg(ra1: float, dec1: float, ra2: float, dec2: float) -> float:
 
 
 def _exposures_along(path: list[dict]) -> list[dict]:
-    """Exposures whose footprint contains the object at the exposure's time.
-
-    One TAP query per day of path (all footprints intersecting a circle around that
-    day's track), then an exact local point-in-footprint test at each exposure time.
-    """
     import pyvo
 
     svc = pyvo.dal.TAPService(TAP_URL)
@@ -135,10 +121,6 @@ AND obs_collection IN ({cols}) AND calib_level = 2 AND t_min BETWEEN {t_lo:.6f} 
 
 
 def _centre_snr(stack: np.ndarray, n_probe: int = 80) -> float | None:
-    """S/N of the target at the stack centre vs. the same aperture at random places.
-
-    The empirical noise includes residual stars (confusion), so it is conservative.
-    """
     from .spectrum import aperture_flux
 
     n = stack.shape[0]
@@ -191,7 +173,7 @@ def build_track(target: str, start: str, stop: str, size_arcmin: float = 10.0, n
         try:
             key = s3_path(r["collection"], r["obs_id"], r["det"])
             return r, p, (get_cutout(key, p["ra"], p["dec"], size_arcmin) if key else None)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             log.warning("skip %s: %s", r["obs_id"], exc)
             return r, p, None
 
@@ -205,7 +187,7 @@ def build_track(target: str, start: str, stop: str, size_arcmin: float = 10.0, n
     grid_mid, shape = field_grid(mid["ra"], mid["dec"], size_arcmin)
     by_band: dict[str, list] = {}
     for r, p, c in got:
-        g, _ = field_grid(p["ra"], p["dec"], size_arcmin)  # same scale/orientation, centred on target
+        g, _ = field_grid(p["ra"], p["dec"], size_arcmin)
         img, _var = clean(c)
         by_band.setdefault(r["band"], []).append((r, p, to_grid(img, c.wcs, g, shape), c))
 
@@ -216,7 +198,6 @@ def build_track(target: str, start: str, stop: str, size_arcmin: float = 10.0, n
         st = stretch_from(allpix.reshape(-1, 1))
         stack = np.nanmedian(np.stack([f[2] for f in frames]), axis=0) if len(frames) >= 3 else frames[0][2]
         snr = _centre_snr(stack)
-        # the stack has fewer stars left, so it gets its own stretch
         save_webp(to_gray(stack, stretch_from(stack, lo_pct=20, hi_pct=99.9)), tmp / band / "ontarget.webp")
         ims = []
         for r, p, img, c in frames:
@@ -240,7 +221,6 @@ def build_track(target: str, start: str, stop: str, size_arcmin: float = 10.0, n
             "target_snr": None if snr is None else round(snr, 1),
         })
 
-    # hero / preview from the band with the most frames
     best = max(bands_out, key=lambda b: (b["target_snr"] or -1e9, b["epochs"][0]["n_stacked"]))
     from PIL import Image
 

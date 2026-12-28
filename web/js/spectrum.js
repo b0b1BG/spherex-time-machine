@@ -1,6 +1,3 @@
-// Spectrum plot on a <canvas>: flux vs wavelength, error bars, per-epoch colours,
-// feature markers with plain-language tooltips. No external chart library.
-
 import { h, EPOCH_COLOURS } from "./util.js";
 
 const WMIN = 0.7, WMAX = 5.1;
@@ -21,7 +18,6 @@ export class SpectrumPlot {
     new ResizeObserver(() => this.draw()).observe(this.canvas);
   }
 
-  // samples: [[wave_um, flux_ujy, err_ujy, epoch, band], ...]
   set(samples, title = "") {
     this.samples = (samples || []).filter((s) => Number.isFinite(s[1]));
     this.title = title;
@@ -36,7 +32,6 @@ export class SpectrumPlot {
     this.draw();
   }
 
-  // Sonification: sweep from short to long wavelength in 4 s; brighter = higher pitch.
   listen() {
     const pts = [...this.samples].sort((a, b) => a[0] - b[0]);
     if (pts.length < 3) return;
@@ -54,7 +49,7 @@ export class SpectrumPlot {
     gain.gain.linearRampToValueAtTime(0, t0 + dur);
     pts.forEach((p, i) => {
       const t = t0 + ((p[0] - WMIN) / (WMAX - WMIN)) * dur;
-      const f = 220 * 2 ** (2 * (Math.log(fl[i]) - lo) / (hi - lo || 1)); // 220-880 Hz
+      const f = 220 * 2 ** (2 * (Math.log(fl[i]) - lo) / (hi - lo || 1));
       if (i === 0) osc.frequency.setValueAtTime(f, t0);
       else osc.frequency.linearRampToValueAtTime(f, Math.max(t, t0));
     });
@@ -72,7 +67,6 @@ export class SpectrumPlot {
   scales(g) {
     const ys = this.samples.map((s) => s[1]);
     let lo = Math.min(0, ...ys), hi = Math.max(...ys, 1);
-    // robust top: ignore extreme outliers
     const sorted = [...ys].sort((a, b) => a - b);
     if (sorted.length > 10) hi = Math.max(sorted[Math.floor(sorted.length * 0.98)] * 1.15, 1);
     if (sorted.length > 10) lo = Math.min(0, sorted[Math.floor(sorted.length * 0.02)] * 1.15);
@@ -100,7 +94,6 @@ export class SpectrumPlot {
       return;
     }
     const s = this.scales(g);
-    // axes
     ctx.strokeStyle = line;
     ctx.fillStyle = muted;
     ctx.lineWidth = 1;
@@ -116,7 +109,6 @@ export class SpectrumPlot {
       ctx.beginPath(); ctx.moveTo(g.l, yy); ctx.lineTo(g.w - g.r, yy); ctx.stroke();
       ctx.fillText(fmtFlux(f), g.l - 4, yy + 3);
     }
-    // features
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = muted;
     ctx.textAlign = "left";
@@ -126,7 +118,6 @@ export class SpectrumPlot {
       ctx.save(); ctx.translate(xx + 3, g.t + 2); ctx.rotate(Math.PI / 2); ctx.fillText(f.label, 0, 0); ctx.restore();
     }
     ctx.setLineDash([]);
-    // points
     for (const [w, f, e, ep] of this.samples) {
       const col = EPOCH_COLOURS[ep % EPOCH_COLOURS.length];
       const xx = s.x(w), yy = s.y(f);
@@ -162,7 +153,7 @@ export class SpectrumPlot {
       if (best) text = `${best[0].toFixed(3)} µm · ${fmtFlux(best[1])} ± ${fmtFlux(best[2])} µJy<br>${this.epochLabels[best[3]] || ""} · ${best[4]}`;
     }
     if (!text) { this.tip.style.display = "none"; return; }
-    this.tip.innerHTML = text; // feature text comes from our own manifest
+    this.tip.innerHTML = text;
     this.tip.style.display = "block";
     this.tip.style.left = Math.min(mx + 10, r.width - 200) + "px";
     this.tip.style.top = my + 10 + "px";

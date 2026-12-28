@@ -1,4 +1,3 @@
-// Package api implements the HTTP API and static file serving.
 package api
 
 import (
@@ -30,18 +29,17 @@ import (
 )
 
 type Server struct {
-	DB         *db.DB
-	Runner     *jobs.Runner
-	Resolver   *resolve.Resolver
-	FieldsDir  string
-	WebDir     string
-	CacheDir   string
-	Python     string
-	RepoRoot   string
-	CORSOrigin string
-	TrustProxy bool
-	MaxQueue   int
-	// Builds disabled = demo/precomputed-only mode (no on-demand jobs).
+	DB            *db.DB
+	Runner        *jobs.Runner
+	Resolver      *resolve.Resolver
+	FieldsDir     string
+	WebDir        string
+	CacheDir      string
+	Python        string
+	RepoRoot      string
+	CORSOrigin    string
+	TrustProxy    bool
+	MaxQueue      int
 	BuildsEnabled bool
 
 	buildLimit    *ratelimit.Limiter
@@ -74,8 +72,6 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /", s.webFiles())
 	return s.middleware(mux)
 }
-
-// ---------------------------------------------------------------- middleware
 
 func (s *Server) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -126,8 +122,6 @@ func (s *Server) clientIP(r *http.Request) string {
 	return host
 }
 
-// ---------------------------------------------------------------- helpers
-
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -139,7 +133,6 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-// ParseCoords validates ra/dec/size query parameters.
 func ParseCoords(q map[string][]string, needSize bool) (ra, dec, size float64, err error) {
 	get := func(k string) string {
 		if v := q[k]; len(v) > 0 {
@@ -181,8 +174,6 @@ func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
 }
-
-// ---------------------------------------------------------------- handlers
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	q, err := s.DB.QueueLength(r.Context())
@@ -318,7 +309,6 @@ func (s *Server) spectrum(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	// Round to ~0.4" so nearby clicks share a cache entry.
 	raS, decS := strconv.FormatFloat(ra, 'f', 4, 64), strconv.FormatFloat(dec, 'f', 4, 64)
 	if !safeFloat.MatchString(raS) || !safeFloat.MatchString(decS) {
 		writeErr(w, http.StatusBadRequest, "bad coordinates")
@@ -365,7 +355,6 @@ func (s *Server) featured(w http.ResponseWriter, r *http.Request) {
 	if featured == nil {
 		featured = []map[string]any{}
 	}
-	// "New this week": most recently built fields (featured or user-requested).
 	type recent struct {
 		FieldID string  `json:"field_id"`
 		Name    string  `json:"name"`
@@ -472,7 +461,6 @@ func (s *Server) vote(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := map[string]any{"ok": true}
 	if strings.HasPrefix(label, "test-") {
-		// Reveal the answer for known-answer items: instant feedback teaches players.
 		resp["test"] = true
 		resp["correct_answer"] = strings.TrimPrefix(label, "test-")
 	}
@@ -501,7 +489,6 @@ func (s *Server) topCandidates(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// gameNext serves a random item: ~1 in 4 is a known-answer test item.
 func (s *Server) gameNext(w http.ResponseWriter, r *http.Request) {
 	sid := s.session(w, r)
 	ctx := r.Context()
@@ -528,12 +515,9 @@ func (s *Server) gameNext(w http.ResponseWriter, r *http.Request) {
 	}
 	var data map[string]any
 	_ = json.Unmarshal([]byte(c.Data), &data)
-	// Never leak whether an item is a test, or its label, to the client.
 	delete(data, "label")
 	writeJSON(w, http.StatusOK, map[string]any{"candidate_id": c.ID, "field_id": c.FieldID, "item": data})
 }
-
-// ---------------------------------------------------------------- static files
 
 func (s *Server) fieldFiles() http.Handler {
 	fs := http.FileServer(http.Dir(s.FieldsDir))
@@ -552,7 +536,6 @@ func (s *Server) fieldFiles() http.Handler {
 		case strings.HasSuffix(p, ".json"):
 			w.Header().Set("Cache-Control", "public, max-age=300")
 		default:
-			// Products only change when a field is force-rebuilt.
 			w.Header().Set("Cache-Control", "public, max-age=86400")
 		}
 		fs.ServeHTTP(w, r)
@@ -570,7 +553,6 @@ func (s *Server) webFiles() http.Handler {
 		p := filepath.Clean("/" + r.URL.Path)
 		full := filepath.Join(s.WebDir, p)
 		if st, err := os.Stat(full); err != nil || (st.IsDir() && !fileExists(filepath.Join(full, "index.html"))) {
-			// SPA fallback: unknown paths get index.html (client-side routing).
 			r.URL.Path = "/"
 		}
 		w.Header().Set("Cache-Control", "no-cache")
@@ -578,8 +560,6 @@ func (s *Server) webFiles() http.Handler {
 	})
 }
 
-// serveFieldPage serves index.html with per-field Open Graph tags so shared
-// links show the field's name and preview image.
 func (s *Server) serveFieldPage(w http.ResponseWriter, id string) bool {
 	page, err := os.ReadFile(filepath.Join(s.WebDir, "index.html"))
 	if err != nil {
@@ -612,8 +592,6 @@ func (s *Server) serveFieldPage(w http.ResponseWriter, id string) bool {
 	return true
 }
 
-// ImportCandidates loads a field's candidates (+ known-answer test items for the
-// game) into the database. Called after every successful build and at startup.
 func (s *Server) ImportCandidates(ctx context.Context, fieldID string) error {
 	dir := filepath.Join(s.FieldsDir, fieldID)
 	raw, err := os.ReadFile(filepath.Join(dir, "candidates.json"))
@@ -635,7 +613,6 @@ func (s *Server) ImportCandidates(ctx context.Context, fieldID string) error {
 		b, _ := json.Marshal(c)
 		rows = append(rows, db.Candidate{ID: fieldID + ":" + fmt.Sprint(c["id"]), FieldID: fieldID, Data: string(b), Score: score, Label: label})
 	}
-	// Known-answer items: detected known asteroids moved; bright catalogue stars didn't.
 	if kb, err := os.ReadFile(filepath.Join(dir, "known_objects.json")); err == nil {
 		var known struct {
 			Single []map[string]any `json:"single_detections"`
@@ -682,7 +659,6 @@ func (s *Server) ImportCandidates(ctx context.Context, fieldID string) error {
 	return s.DB.UpsertCandidates(ctx, fieldID, rows)
 }
 
-// ImportAll imports candidates of every built field (startup).
 func (s *Server) ImportAll(ctx context.Context) {
 	entries, _ := os.ReadDir(s.FieldsDir)
 	for _, e := range entries {

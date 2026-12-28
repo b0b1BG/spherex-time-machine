@@ -1,12 +1,3 @@
-"""Motion candidate detection.
-
-Fast movers (asteroids, comets): detections in single exposures that are absent
-from the epoch median stack, linked across exposure times by linear motion.
-Slow movers (high proper motion stars, brown dwarfs): +/- dipoles in the
-significance map between ~6-month epochs.
-Brightness changes: single-signed residuals at the position of a static source.
-"""
-
 from __future__ import annotations
 
 import math
@@ -15,12 +6,12 @@ from dataclasses import dataclass, field
 import numpy as np
 import sep
 
-GRID_MATCH_PX = 2.0  # same-position tolerance on the field grid (3.075"/px)
+GRID_MATCH_PX = 2.0
 
 
 @dataclass
 class Detection:
-    x: float  # grid pixel (0-based, FITS orientation)
+    x: float
     y: float
     ra: float
     dec: float
@@ -32,14 +23,13 @@ class Detection:
 
 
 def extract(img: np.ndarray, err: np.ndarray, thresh: float = 5.0, minarea: int = 4) -> np.ndarray:
-    """sep.extract on a NaN-holed image; returns the sep catalogue (possibly empty)."""
     data = np.ascontiguousarray(np.nan_to_num(img, nan=0.0), dtype=np.float32)
     e = np.ascontiguousarray(np.where(np.isfinite(err) & (err > 0), err, 1e30), dtype=np.float32)
     mask = ~np.isfinite(img)
     sep.set_extract_pixstack(1_000_000)
     try:
         return sep.extract(data, thresh, err=e, mask=mask, minarea=minarea, deblend_cont=0.01)
-    except Exception:  # noqa: BLE001 - sep raises on pathological inputs (too many objects)
+    except Exception:
         return np.zeros(0, dtype=[("x", float), ("y", float), ("flux", float), ("peak", float)])
 
 
@@ -53,7 +43,6 @@ def _peak_snr(sig_or_flux: np.ndarray, err: np.ndarray, x: float, y: float) -> f
 
 
 def merge_simultaneous(dets: list[Detection]) -> list[Detection]:
-    """SPHEREx images all six detectors at once: merge detections of one obs_id across bands."""
     by_obs: dict[str, list[Detection]] = {}
     for d in dets:
         by_obs.setdefault(d.obs_id, []).append(d)
@@ -87,11 +76,6 @@ def merge_simultaneous(dets: list[Detection]) -> list[Detection]:
 
 
 def remove_static(dets: list[Detection]) -> list[Detection]:
-    """Drop detections that recur at the same grid position at different times.
-
-    Real movers never come back to the same spot; colour residuals of static stars
-    (LVF wavelength differences inside a band) and persistent artifacts do.
-    """
     return [
         d
         for d in dets
@@ -109,12 +93,6 @@ def link_tracklets(
     max_dt_days: float = 2.0,
     tol_px: float = 2.5,
 ) -> list[list[Detection]]:
-    """Greedy linear-motion linking. Rates in arcsec/hour.
-
-    Seeds are pairs of detections at different times with a plausible rate; each
-    seed is extended with every other detection lying on the predicted line.
-    Tracklets with >= 3 detections are preferred; isolated pairs are kept as weak.
-    """
     dets = sorted(dets, key=lambda d: d.mjd)
     n = len(dets)
     seeds = []
@@ -127,8 +105,6 @@ def link_tracklets(
             rate = dist / (dt * 24)
             if min_rate <= rate <= max_rate:
                 seeds.append((dets[i].snr + dets[j].snr, i, j))
-    # Grow every seed into its full set of collinear detections, then accept the
-    # longest/strongest tracks first so chance pairs can't steal real detections.
     proposals = []
     for _, i, j in seeds:
         a, b = dets[i], dets[j]
@@ -161,7 +137,6 @@ def link_tracklets(
 
 
 def track_rate(track: list[Detection]) -> tuple[float, float, float]:
-    """Least-squares linear motion -> (rate "/h, position RMS in px, PA deg E of N)."""
     t = np.array([d.mjd for d in track]) * 24
     ra = np.array([d.ra for d in track])
     dec = np.array([d.dec for d in track])
@@ -181,10 +156,6 @@ def track_rate(track: list[Detection]) -> tuple[float, float, float]:
 
 
 def find_dipoles(sig: np.ndarray, thresh: float = 5.0, max_sep_px: float = 6.0) -> list[dict]:
-    """Positive/negative peak pairs in a significance map (B - A): something moved.
-
-    Also returns unpaired peaks as brightness-change candidates.
-    """
     ones = np.ones_like(sig)
     pos = extract(sig, ones, thresh=thresh, minarea=3)
     neg = extract(-sig, ones, thresh=thresh, minarea=3)
@@ -219,7 +190,6 @@ def find_dipoles(sig: np.ndarray, thresh: float = 5.0, max_sep_px: float = 6.0) 
 
 
 def score_track(track: list[Detection], rms_arcsec: float, pixscale: float) -> float:
-    """0..1: more detections, higher S/N and a straighter line score higher."""
     n = len(track)
     snr = float(np.median([d.snr for d in track]))
     s_n = min(1.0, (n - 1) / 3)

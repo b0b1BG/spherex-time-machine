@@ -1,11 +1,3 @@
-"""Command line: python -m pipeline <command> ...
-
-build-field   build all products for (ra, dec, size)
-spectrum      on-demand spectrum for a position in a built field
-demo          build every field in fields.json
-exposures     list exposures covering a position
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -18,7 +10,6 @@ from .config import FIELDS_DIR, ROOT
 
 
 def _progress_json(i: int, n: int, msg: str) -> None:
-    # Machine-readable progress for the Go job runner (one JSON object per line).
     print(json.dumps({"progress": i, "total": n, "message": msg}), flush=True)
 
 

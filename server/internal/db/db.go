@@ -1,4 +1,3 @@
-// Package db wraps the SQLite database (jobs, fields, candidates, votes).
 package db
 
 import (
@@ -11,7 +10,7 @@ import (
 	"sort"
 	"time"
 
-	_ "modernc.org/sqlite" // pure-Go driver, no cgo
+	_ "modernc.org/sqlite"
 )
 
 //go:embed migrations/*.sql
@@ -24,7 +23,7 @@ func Open(path string) (*DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	d.SetMaxOpenConns(1) // SQLite: one writer; keeps things simple and safe
+	d.SetMaxOpenConns(1)
 	if err := migrate(d); err != nil {
 		d.Close()
 		return nil, err
@@ -66,8 +65,6 @@ func migrate(d *sql.DB) error {
 
 func now() string { return time.Now().UTC().Format(time.RFC3339) }
 
-// ---------------------------------------------------------------- jobs
-
 type Job struct {
 	ID        string  `json:"id"`
 	FieldID   string  `json:"field_id"`
@@ -94,7 +91,6 @@ func scanJob(r interface{ Scan(...any) error }) (*Job, error) {
 	return &j, nil
 }
 
-// ActiveJobForField returns a queued/running job for the field, or nil.
 func (d *DB) ActiveJobForField(ctx context.Context, fieldID string) (*Job, error) {
 	j, err := scanJob(d.QueryRowContext(ctx, `SELECT `+jobCols+` FROM jobs WHERE field_id = ? AND status IN ('queued','running') ORDER BY created_at LIMIT 1`, fieldID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -124,7 +120,6 @@ func (d *DB) GetJob(ctx context.Context, id string) (*Job, error) {
 	return j, err
 }
 
-// NextQueuedJob atomically claims the oldest queued job.
 func (d *DB) NextQueuedJob(ctx context.Context) (*Job, error) {
 	j, err := scanJob(d.QueryRowContext(ctx, `UPDATE jobs SET status = 'running', updated_at = ?
 		WHERE id = (SELECT id FROM jobs WHERE status = 'queued' ORDER BY created_at LIMIT 1)
@@ -153,7 +148,6 @@ func (d *DB) FinishJob(ctx context.Context, j *Job, jobErr error) error {
 	return err
 }
 
-// ResetRunning re-queues jobs left "running" by a crashed server.
 func (d *DB) ResetRunning(ctx context.Context) error {
 	_, err := d.ExecContext(ctx, `UPDATE jobs SET status = 'queued', message = 'Restarted' WHERE status = 'running'`)
 	return err
@@ -164,8 +158,6 @@ func (d *DB) QueueLength(ctx context.Context) (int, error) {
 	err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running')`).Scan(&n)
 	return n, err
 }
-
-// ---------------------------------------------------------------- candidates & votes
 
 type Candidate struct {
 	ID      string  `json:"id"`
@@ -180,8 +172,7 @@ func (d *DB) UpsertCandidates(ctx context.Context, fieldID string, cs []Candidat
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback() //nolint:errcheck
-	// A rebuild replaces the field's candidate list; votes are kept (keyed by id).
+	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `DELETE FROM candidates WHERE field_id = ?`, fieldID); err != nil {
 		return err
 	}
@@ -209,14 +200,12 @@ func (d *DB) EnsureSession(ctx context.Context, id string) error {
 	return err
 }
 
-// RecordVote stores (or replaces) a session's vote. For known-answer test items
-// it also updates the session's reliability score.
 func (d *DB) RecordVote(ctx context.Context, candidateID, sessionID, answer, nickname, testLabel string) error {
 	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback() //nolint:errcheck
+	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `INSERT INTO votes(candidate_id, session_id, answer, nickname, created_at) VALUES (?,?,?,NULLIF(?,''),?)
 		ON CONFLICT(candidate_id, session_id) DO NOTHING`, candidateID, sessionID, answer, nickname, now())
 	if err != nil {
@@ -240,15 +229,12 @@ type Tally struct {
 	Score       float64        `json:"score"`
 	Label       string         `json:"label"`
 	Votes       map[string]int `json:"votes"`
-	// Reliability-weighted fraction of "moved" answers (0..1).
-	Agreement   float64 `json:"agreement"`
-	FirstSpot   string  `json:"first_spotter,omitempty"`
-	TotalVoters int     `json:"total_voters"`
-	Data        string  `json:"-"`
+	Agreement   float64        `json:"agreement"`
+	FirstSpot   string         `json:"first_spotter,omitempty"`
+	TotalVoters int            `json:"total_voters"`
+	Data        string         `json:"-"`
 }
 
-// Tallies returns vote tallies; weights each vote by the voter's accuracy on
-// known-answer test items (Laplace-smoothed so new voters count ~0.5).
 func (d *DB) Tallies(ctx context.Context, fieldID string, onlyUnknown bool, limit int) ([]Tally, error) {
 	q := `SELECT c.id, c.field_id, c.score, c.label, c.data_json, v.answer, COALESCE(v.nickname,''),
 	             (s.tests_right + 1.0) / (s.tests_seen + 2.0)
@@ -325,7 +311,6 @@ func (d *DB) Tallies(ctx context.Context, fieldID string, onlyUnknown bool, limi
 	return out, rows.Err()
 }
 
-// RandomCandidate picks a candidate for the game; tests are mixed in by the caller.
 func (d *DB) RandomCandidate(ctx context.Context, labelLike string, excludeSession string) (*Candidate, error) {
 	var c Candidate
 	err := d.QueryRowContext(ctx, `SELECT id, field_id, data_json, score, label FROM candidates

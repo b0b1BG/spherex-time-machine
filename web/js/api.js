@@ -1,9 +1,7 @@
-// Thin API client. All endpoints are same-origin (served by the Go server).
-
 async function req(path, opts = {}) {
   const r = await fetch(path, { credentials: "same-origin", ...opts });
   let body = null;
-  try { body = await r.json(); } catch { /* non-JSON */ }
+  try { body = await r.json(); } catch {}
   if (!r.ok && r.status !== 202) {
     const err = new Error((body && body.error) || `Request failed (${r.status})`);
     err.status = r.status;

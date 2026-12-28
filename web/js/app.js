@@ -1,5 +1,3 @@
-// App shell: router, home, sky browser, about page, theme + colour-blind toggles.
-
 import { api, fieldURL } from "./api.js";
 import { renderField } from "./field.js";
 import { renderGame } from "./game.js";
@@ -10,7 +8,6 @@ import { $, $$, h, toast, store } from "./util.js";
 const main = $("#main");
 let cleanup = null;
 
-// ------------------------------------------------------------------ theme
 function applyPrefs() {
   const theme = store.get("theme", "dark");
   document.documentElement.dataset.theme = theme;
@@ -27,7 +24,6 @@ $("#cb-toggle").onclick = () => {
 };
 applyPrefs();
 
-// ------------------------------------------------------------------ router
 export function navigate(url, replace = false) {
   if (replace) history.replaceState(null, "", url); else history.pushState(null, "", url);
   route();
@@ -42,7 +38,7 @@ document.addEventListener("click", (e) => {
 window.addEventListener("popstate", route);
 
 async function route() {
-  if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
+  if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   const path = location.pathname;
   const params = new URLSearchParams(location.search);
   $$(".topbar nav a").forEach((a) => (a.getAttribute("href") === path ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
@@ -57,7 +53,6 @@ async function route() {
   main.focus({ preventScroll: true });
 }
 
-// ------------------------------------------------------------------ search
 async function goSearch(text, size = 10) {
   const t = text.trim();
   if (!t) return;
@@ -80,7 +75,6 @@ function searchBox() {
   return form;
 }
 
-// ------------------------------------------------------------------ home
 async function renderHome(main) {
   const heroImg = h("img", { alt: "Animated blink of a SPHEREx field", src: "/img/hero-placeholder.svg" });
   const heroTag = h("span", { class: "tag" }, "");
@@ -126,7 +120,6 @@ function fieldCard(id, name, caption) {
     h("div", { class: "body" }, h("b", {}, name), caption ? h("p", { class: "small muted", style: "margin:.3em 0 0" }, caption) : null));
 }
 
-// ------------------------------------------------------------------ sky
 const ALADIN_SRC = "https://cdn.jsdelivr.net/npm/aladin-lite@3.6.5/dist/aladin.js";
 
 async function renderSky(main) {
@@ -167,7 +160,6 @@ function loadScript(src) {
   });
 }
 
-// ------------------------------------------------------------------ about
 function renderAbout(main) {
   main.replaceChildren(h("div", { class: "wrap prose" },
     h("h1", {}, "About the Sky Time Machine"),

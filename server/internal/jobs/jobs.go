@@ -1,8 +1,3 @@
-// Package jobs runs field builds by invoking the Python pipeline as a subprocess.
-//
-// The queue lives in SQLite (see db.jobs). A fixed number of workers poll it.
-// The worker is always called with an argument list (exec.Command), never via
-// a shell, so user input can't inject commands.
 package jobs
 
 import (
@@ -24,13 +19,12 @@ import (
 
 type Runner struct {
 	DB        *db.DB
-	Python    string // path to python in the venv
-	RepoRoot  string // working dir containing the `pipeline` package
+	Python    string
+	RepoRoot  string
 	FieldsDir string
 	Workers   int
 	Timeout   time.Duration
-	// OnDone is called after a successful build (e.g. to import candidates).
-	OnDone func(ctx context.Context, fieldID string)
+	OnDone    func(ctx context.Context, fieldID string)
 
 	wake chan struct{}
 	once sync.Once
@@ -50,7 +44,6 @@ func (r *Runner) Start(ctx context.Context) {
 	}
 }
 
-// Wake nudges an idle worker after a new job was queued.
 func (r *Runner) Wake() {
 	r.once.Do(func() { r.wake = make(chan struct{}, 1) })
 	select {
@@ -94,7 +87,6 @@ type progressLine struct {
 	Message  string `json:"message"`
 }
 
-// Args builds the worker command line (exported for tests).
 func Args(j *db.Job, fieldsDir string) []string {
 	return []string{
 		"-m", "pipeline", "build-field",
@@ -143,7 +135,6 @@ func (r *Runner) run(ctx context.Context, j *db.Job) error {
 	return nil
 }
 
-// lastLine returns the most useful line of a Python traceback (the exception).
 func lastLine(s string) string {
 	lines := strings.Split(strings.TrimSpace(s), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {

@@ -1,11 +1,3 @@
-"""Find when/where SPHEREx imaged a solar-system object (for demo fields).
-
-SPHEREx observes near 90 deg solar elongation, so only days near quadrature are
-checked against the IRSA exposure table.
-
-usage: python tools/find_mover.py "3I" 2025-07-01 2025-09-30 [--kind comet]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -15,11 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import pyvo  # noqa: E402
-import requests  # noqa: E402
+import pyvo
+import requests
 
-from pipeline.config import COLLECTIONS, TAP_URL  # noqa: E402
-from pipeline.known import horizons_command  # noqa: E402
+from pipeline.config import COLLECTIONS, TAP_URL
+from pipeline.known import horizons_command
 
 
 def ephem(name: str, start: str, stop: str, step: str) -> list[dict]:

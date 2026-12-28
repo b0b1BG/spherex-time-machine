@@ -1,7 +1,3 @@
-# One image: Go server + Python pipeline worker + static web app.
-# Build: docker build -f deploy/Dockerfile -t spherex-time-machine .
-# Run:   docker run -p 8090:8090 -v stm-data:/app/data spherex-time-machine
-
 FROM golang:1.23-bookworm AS gobuild
 WORKDIR /src
 COPY server/go.mod server/go.sum ./

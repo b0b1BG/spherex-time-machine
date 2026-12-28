@@ -1,4 +1,3 @@
-# systemd unit for a small VPS: /etc/systemd/system/stm.service
 [Unit]
 Description=SPHEREx Sky Time Machine
 After=network-online.target

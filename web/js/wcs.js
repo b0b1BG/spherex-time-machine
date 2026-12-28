@@ -1,7 +1,3 @@
-// Gnomonic (TAN) projection matching the pipeline's field grid (align.py).
-// Pixel coordinates here are *image* coordinates: (0,0) = top-left pixel centre,
-// because rendered images are flipped vertically so north is up.
-
 const D2R = Math.PI / 180;
 
 export class TanWCS {
@@ -17,7 +13,6 @@ export class TanWCS {
     this.inv = [[d / det, -b / det], [-c / det, a / det]];
   }
 
-  // image pixel (0-based, top-left origin) -> [ra, dec] degrees
   pixToWorld(px, py) {
     const fy = this.flipY ? this.ny - 1 - py : py;
     const dx = px + 1 - this.crpix[0];
@@ -32,7 +27,6 @@ export class TanWCS {
     return [((ra / D2R) % 360 + 360) % 360, dec / D2R];
   }
 
-  // [ra, dec] degrees -> image pixel (0-based, top-left origin)
   worldToPix(ra, dec) {
     const r = ra * D2R, d = dec * D2R;
     const ra0 = this.crval[0] * D2R, dec0 = this.crval[1] * D2R;
@@ -59,7 +53,6 @@ export function fmtDec(deg) {
   return `${s}${String(dd).padStart(2, "0")}°${String(mm).padStart(2, "0")}′${ss.toFixed(0).padStart(2, "0")}″`;
 }
 
-// Parse "56.75 24.12", "03:47:00 +24:07:00", "3h47m +24d07m" -> [ra, dec] or null
 export function parseCoords(text) {
   const t = text.trim().replace(/,/g, " ");
   const dec2 = t.match(/^(-?\d+(?:\.\d+)?)\s+([+-]?\d+(?:\.\d+)?)$/);

@@ -1,6 +1,3 @@
-// Field view: the comparator (blink / slider / swipe / difference / time-colour /
-// exposures / wavelength demo), overlays, spectrum panel and sharing.
-
 import { api, fieldURL } from "./api.js";
 import { SpectrumPlot } from "./spectrum.js";
 import { TanWCS, fmtRA, fmtDec } from "./wcs.js";
@@ -54,7 +51,6 @@ class FieldView {
     this.ro && this.ro.disconnect();
   }
 
-  // ------------------------------------------------------------ layout
   buildLayout() {
     this.canvas = h("canvas", { tabindex: "0", "aria-label": "SPHEREx image viewer. Use arrow keys to change frames, space to play." });
     this.label = h("div", { class: "frame-label", "aria-live": "polite" });
@@ -79,7 +75,6 @@ class FieldView {
     this.loading.innerHTML = `<div>${html}${frac == null ? "" : `<div class="progress"><div style="width:${Math.round(frac * 100)}%"></div></div>`}</div>`;
   }
 
-  // ------------------------------------------------------------ data
   async init() {
     this.buildLayout();
     const p = this.params;
@@ -146,7 +141,6 @@ class FieldView {
 
   bandRec() { return this.m.bands.find((b) => b.id === this.band); }
 
-  // Track frames are each centred on the target: same grid, different centre.
   wcsFor(fr) {
     const e = fr && fr.exposure;
     if (!this.isTrack || !e || e.target_ra == null) return this.wcs;
@@ -190,8 +184,6 @@ class FieldView {
     this.loading.hidden = true;
   }
 
-  // ------------------------------------------------------------ frames
-  // Returns { layers: [{img, alpha, clip}], label, epoch, exposure }
   async currentFrame() {
     const b = this.bandRec();
     const eps = b.epochs;
@@ -253,7 +245,6 @@ class FieldView {
     return this.bandRec().epochs.length;
   }
 
-  // ------------------------------------------------------------ drawing
   fit() {
     const r = this.viewer.getBoundingClientRect();
     const n = this.m ? this.m.grid.naxis[0] : 1;
@@ -266,7 +257,6 @@ class FieldView {
     if (sx == null) { sx = r.width / 2; sy = r.height / 2; }
     const [px, py] = this.screenToPix(sx, sy);
     this.view.scale = Math.min(Math.max(this.view.scale * f, 0.3), 60);
-    // keep the point under the cursor fixed
     this.view.cx = px - (sx - r.width / 2) / this.view.scale;
     this.view.cy = py - (sy - r.height / 2) / this.view.scale;
     this.draw();
@@ -428,7 +418,6 @@ class FieldView {
     L.innerHTML = parts.join("<br>");
   }
 
-  // ------------------------------------------------------------ playback
   play() {
     if (this.playing) return;
     this.playing = true;
@@ -469,7 +458,6 @@ class FieldView {
     if (this.timeInput) this.timeInput.value = this.frame % this.frameCount();
   }
 
-  // ------------------------------------------------------------ interaction
   key(e) {
     if (!this.m || e.target.matches("input[type=text], input[type=search], textarea, select")) return;
     const k = e.key;
@@ -550,7 +538,6 @@ class FieldView {
     const n = this.m.grid.naxis[0];
     if (px < 0 || py < 0 || px >= n || py >= n) return;
     if (this.isTrack) { toast("Spectra aren't available in follow mode: the background moves between frames."); return; }
-    // candidate under cursor?
     for (const c of this.cands) {
       for (const p of c.positions) {
         const [cx, cy] = this.wcs.worldToPix(p.ra, p.dec);
@@ -558,7 +545,6 @@ class FieldView {
       }
     }
     let [ra, dec] = this.wcs.pixToWorld(px, py);
-    // snap to a nearby precomputed source
     let best = null, bd = 3;
     for (const s of this.spectra.sources || []) {
       const [x, y] = this.wcs.worldToPix(s.ra, s.dec);
@@ -580,7 +566,6 @@ class FieldView {
     }
   }
 
-  // ------------------------------------------------------------ panel
   setMode(id) {
     if (this.mode === id) return;
     const wasPlaying = this.playing;
@@ -643,12 +628,10 @@ class FieldView {
           `${fmtRA(m.ra)} ${fmtDec(m.dec)} · ${m.size_arcmin}′ · ${m.epochs.length} visits · ${m.counts.exposures} exposures`)),
     );
 
-    // modes
     const seg = h("div", { class: "seg", role: "group", "aria-label": "Comparison mode" },
       ...this.modes.map((x) => h("button", { "aria-pressed": String(x.id === this.mode), title: `${x.label} (key ${x.key})`, onclick: () => this.setMode(x.id) }, x.label)));
     P.append(h("div", { class: "controls" }, h("h3", {}, "Mode"), seg, h("div", { class: "explain" }, modeInfo.help)));
 
-    // band
     const bands = h("div", { class: "seg bands", role: "group", "aria-label": "Wavelength band" },
       ...m.bands.map((b) => h("button", { "aria-pressed": String(b.id === this.band), title: `${b.range_um[0]}–${b.range_um[1]} µm`, onclick: () => this.setBand(b.id) }, b.id)));
     const br = this.bandRec();
@@ -656,7 +639,6 @@ class FieldView {
       h("div", { class: "small muted" }, `${br.range_um[0]}–${br.range_um[1]} µm infrared`,
         this.isTrack ? ` · single visit, frames at different λ${br.target_snr != null ? ` · target S/N in stack ≈ ${br.target_snr}` : ""}` : br.wavelength_matched ? ` · visits matched at ${br.matched_wave_um[0]}–${br.matched_wave_um[1]} µm` : " · ⚠ visits could not be wavelength-matched")));
 
-    // time controls
     const t = h("div", { class: "controls" }, h("h3", {}, "Time"));
     this.playBtn = h("button", { class: "btn", onclick: () => this.toggle() });
     this.updatePlayBtn();
@@ -694,18 +676,15 @@ class FieldView {
     t.append(h("div", { class: "small muted" }, h("kbd", {}, "Space"), " play · ", h("kbd", {}, "←"), h("kbd", {}, "→"), " step · ", h("kbd", {}, "1"), "–", h("kbd", {}, "7"), " modes · scroll/pinch to zoom"));
     P.append(t);
 
-    // overlays
     const tog = (k, label) => h("label", { class: "toggle" },
       h("input", { type: "checkbox", checked: this.overlays[k], onchange: (e) => { this.overlays[k] = e.target.checked; store.set("overlays", this.overlays); this.draw(); } }), label);
     P.append(h("div", { class: "controls" }, h("h3", {}, "Overlays"),
       tog("cands", "Moving-object candidates"), tog("known", "Known asteroids & comets (Exposures mode)"), tog("gaia", "Fast-moving stars (Gaia)")));
 
-    // candidates
     this.candBox = h("div", { class: "controls" });
     P.append(this.candBox);
     this.renderCandidates();
 
-    // frame info + spectrum
     this.infoBox = h("div", { class: "info" });
     P.append(h("div", { class: "controls" }, h("h3", {}, "What you're looking at"), this.infoBox));
     const specBox = h("div");
@@ -714,7 +693,6 @@ class FieldView {
     this.spec = new SpectrumPlot(specBox, { features: m.features, epochLabels: m.epochs.map((e) => e.label) });
     if (prev) this.spec.set(prev, this.spec.title);
 
-    // share
     const gif = br.gif ? h("a", { class: "btn", href: fieldURL(this.id, br.gif), download: `spherex-${this.id}-${this.band}.gif` }, "⬇ GIF") : null;
     P.append(h("div", { class: "controls" }, h("h3", {}, "Share"),
       h("div", { class: "row" },

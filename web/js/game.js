@@ -1,13 +1,8 @@
-// "Did it move?" - citizen-science blink game.
-// Items are candidate cutouts, mixed with known-answer test items (known asteroids =
-// moved, catalogue stars = static). Test answers grade the player; the server weights
-// votes by that reliability.
-
 import { api, fieldURL } from "./api.js";
 import { TanWCS } from "./wcs.js";
 import { h, toast, store, loadImage, reducedMotion } from "./util.js";
 
-const CROP = 44; // image pixels (3.075" each) ~ 2.3 arcmin
+const CROP = 44;
 
 export async function renderGame(main) {
   const stage = h("canvas", { width: 352, height: 352, role: "img", "aria-label": "Blinking cutout" });
@@ -113,7 +108,6 @@ async function framesFor(item) {
   const band = m.bands.find((b) => b.id === "D2") || m.bands[0];
   let list;
   if (it.type === "fast") {
-    // the exposures with sightings, plus the closest-in-time exposure before and after
     const ex = m.exposures.filter((e) => e.band === band.id).sort((a, b) => a.mjd - b.mjd);
     const ids = new Set(it.positions.map((p) => p.obs_id));
     let idx = ex.map((e, k) => (ids.has(e.obs_id) ? k : -1)).filter((k) => k >= 0);

@@ -1,12 +1,9 @@
-"""Difference images between wavelength-matched epochs."""
-
 from __future__ import annotations
 
 import numpy as np
 
 
 def flux_ratio(a: np.ndarray, b: np.ndarray, pct: float = 97) -> float:
-    """Robust B/A brightness ratio measured on the brightest (mostly static) pixels."""
     ok = np.isfinite(a) & np.isfinite(b)
     if ok.sum() < 50:
         return 1.0
@@ -19,7 +16,6 @@ def flux_ratio(a: np.ndarray, b: np.ndarray, pct: float = 97) -> float:
 
 
 def significance(a: np.ndarray, var_a: np.ndarray, b: np.ndarray, var_b: np.ndarray) -> tuple[np.ndarray, float]:
-    """(B/scale - A) / sigma; returns the map and the scale applied to B."""
     scale = flux_ratio(a, b)
     d = b / scale - a
     sig = np.sqrt(var_a + var_b / scale**2)

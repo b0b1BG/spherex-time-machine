@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS fields (
     ra         REAL NOT NULL,
     dec        REAL NOT NULL,
     size       REAL NOT NULL,
-    status     TEXT NOT NULL,          -- queued | running | ready | failed
+    status     TEXT NOT NULL,
     built_at   TEXT
 );
 
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     ra          REAL NOT NULL,
     dec         REAL NOT NULL,
     size        REAL NOT NULL,
-    status      TEXT NOT NULL,         -- queued | running | done | failed
+    status      TEXT NOT NULL,
     progress    INTEGER NOT NULL DEFAULT 0,
     total       INTEGER NOT NULL DEFAULT 10,
     message     TEXT NOT NULL DEFAULT '',
@@ -24,11 +24,11 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE INDEX IF NOT EXISTS jobs_field ON jobs(field_id, status);
 
 CREATE TABLE IF NOT EXISTS candidates (
-    id         TEXT PRIMARY KEY,       -- <field_id>:<candidate id>
+    id         TEXT PRIMARY KEY,
     field_id   TEXT NOT NULL,
     data_json  TEXT NOT NULL,
     score      REAL NOT NULL,
-    label      TEXT NOT NULL           -- known | unknown | test-moved | test-static
+    label      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS candidates_field ON candidates(field_id);
 
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS votes (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     candidate_id TEXT NOT NULL,
     session_id   TEXT NOT NULL,
-    answer       TEXT NOT NULL,        -- moved | static | artifact | unsure
+    answer       TEXT NOT NULL,
     nickname     TEXT,
     created_at   TEXT NOT NULL,
     UNIQUE(candidate_id, session_id)

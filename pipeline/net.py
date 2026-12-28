@@ -1,5 +1,3 @@
-"""Network helpers: retries with exponential backoff and a JSON disk cache."""
-
 from __future__ import annotations
 
 import hashlib
@@ -21,13 +19,12 @@ USER_AGENT = "spherex-time-machine/0.1 (+https://github.com/; public outreach to
 
 
 def retry(fn: Callable[[], T], *, attempts: int = 4, base_delay: float = 2.0, what: str = "") -> T:
-    """Call fn(), retrying on any exception with exponential backoff."""
     for i in range(attempts):
         try:
             return fn()
         except (FileNotFoundError, ValueError):
-            raise  # permanent: retrying won't help
-        except Exception as exc:  # noqa: BLE001 - network code: retry everything else
+            raise
+        except Exception as exc:
             if i == attempts - 1:
                 raise
             delay = base_delay * (2**i)
@@ -51,7 +48,6 @@ def cache_key(*parts: Any) -> str:
 
 
 def cached_json(namespace: str, key_parts: tuple, compute: Callable[[], Any]) -> Any:
-    """Return compute() cached on disk under data/cache/<namespace>/<hash>.json."""
     path = Path(CACHE_DIR) / namespace / f"{cache_key(*key_parts)}.json"
     if path.exists():
         return json.loads(path.read_text())

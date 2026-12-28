@@ -1,11 +1,3 @@
-"""Known-object lookup: JPL SB Ident for asteroids/comets, Gaia DR3 for fast stars.
-
-SPHEREx is in low Earth orbit (~700 km), we query SB Ident with the geocentric
-observer (MPC code 500). The parallax error this introduces is ~1" for an
-object at 1 au, well below a 6.15" SPHEREx pixel, but comparable to it for NEOs
-passing close to Earth, so the match radius scales with the expected error.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -23,7 +15,6 @@ SB_VMAG_LIMIT = 20.5
 
 
 def _sexa(value: float, places: int = 2) -> tuple[int, int, float]:
-    """value -> (units, minutes, seconds) with rounding carried (no '60.00' seconds)."""
     total = round(abs(value) * 3600, places)
     d, rem = divmod(total, 3600)
     m, sec = divmod(rem, 60)
@@ -58,11 +49,6 @@ GAIA_TAP = "https://gea.esac.esa.int/tap-server/tap"
 
 
 def sb_ident(mjd: float, ra: float, dec: float, half_width_deg: float) -> list[dict]:
-    """Small bodies possibly inside a box at time `mjd` (first-pass, ~1' accuracy; cached).
-
-    Used only as a screening step: the box is padded and exact positions come
-    from Horizons.
-    """
     t = Time(mjd, format="mjd", scale="utc").datetime.strftime("%Y-%m-%d_%H:%M:%S")
     hw = round(min(max(half_width_deg, 0.02), 2.0), 3)
 
@@ -87,7 +73,7 @@ def sb_ident(mjd: float, ra: float, dec: float, half_width_deg: float) -> list[d
             except ValueError:
                 vmag = math.nan
             obj = {"name": name, "kind": "comet" if "/" in name else "asteroid", "vmag_approx": vmag, "mjd": mjd}
-            try:  # first-pass position + rates, used to pre-filter before Horizons
+            try:
                 obj.update(
                     ra=_parse_ra(r["Astrometric RA (hh:mm:ss)"]),
                     dec=_parse_dec(r["Astrometric Dec (dd mm'ss\")"]),
@@ -104,7 +90,6 @@ def sb_ident(mjd: float, ra: float, dec: float, half_width_deg: float) -> list[d
 
 
 def may_enter_field(obj: dict, mjds: list[float], ra: float, dec: float, half_deg: float, margin_deg: float = 5 / 60) -> bool:
-    """Could this first-pass object be inside the field at any of `mjds`? (True if unsure.)"""
     if "ra" not in obj:
         return True
     cosd = max(math.cos(math.radians(dec)), 1e-6)
@@ -119,12 +104,11 @@ def may_enter_field(obj: dict, mjds: list[float], ra: float, dec: float, half_de
 
 
 def horizons_command(name: str) -> str:
-    """SB Ident object name -> Horizons COMMAND string."""
     name = name.strip()
     m = re.match(r"^(\d+)\s", name + " ")
     if m and "/" not in name.split()[0]:
-        return f"{m.group(1)};"  # numbered asteroid
-    if "/" in name:  # comet: '13P/Olbers', 'C/2018 U1 (Lemmon)', '3I/ATLAS'
+        return f"{m.group(1)};"
+    if "/" in name:
         des = name.split(" (")[0]
         if re.match(r"^\d+[PI]/", des):
             des = des.split("/")[0]
@@ -134,7 +118,6 @@ def horizons_command(name: str) -> str:
 
 
 def horizons_positions(name: str, mjds: list[float]) -> list[dict]:
-    """Geocentric astrometric RA/Dec (+ V mag) at each MJD (UTC); cached."""
     mjds = sorted(round(m, 6) for m in mjds)
 
     def compute() -> list[dict]:
@@ -169,13 +152,12 @@ def horizons_positions(name: str, mjds: list[float]) -> list[dict]:
 
     try:
         return cached_json("horizons", (name, mjds), compute)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("Horizons failed for %s: %s", name, exc)
         return []
 
 
 def group_times(mjds: list[float], max_span_h: float = 24.0) -> list[list[int]]:
-    """Group exposure indices whose times lie within max_span_h of the group start."""
     order = sorted(range(len(mjds)), key=lambda i: mjds[i])
     groups: list[list[int]] = []
     for i in order:
@@ -187,12 +169,6 @@ def group_times(mjds: list[float], max_span_h: float = 24.0) -> list[list[int]]:
 
 
 def known_small_bodies(exposures: list[dict], ra: float, dec: float, size_arcmin: float) -> dict[str, list[dict]]:
-    """Known asteroids/comets inside the field, per exposure key ('obs_id/band').
-
-    1. SB Ident (fast first pass) once per day of exposures, box padded by 0.3 deg
-       to cover first-pass errors and motion within the day.
-    2. Horizons ephemeris of every candidate object at each exposure time.
-    """
     from concurrent.futures import ThreadPoolExecutor
 
     mjds = [e["mjd"] for e in exposures]
@@ -203,7 +179,7 @@ def known_small_bodies(exposures: list[dict], ra: float, dec: float, size_arcmin
         tmid = sum(mjds[i] for i in grp) / len(grp)
         try:
             return sb_ident(tmid, ra, dec, half + 0.3)
-        except Exception as exc:  # noqa: BLE001 - never fail a build on a lookup
+        except Exception as exc:
             log.warning("SB Ident failed at MJD %.4f: %s", tmid, exc)
             return []
 
@@ -220,7 +196,6 @@ def known_small_bodies(exposures: list[dict], ra: float, dec: float, size_arcmin
             if may_enter_field(o, times, ra, dec, half):
                 tasks.append((grp, o["name"], o["kind"], times))
     log.info("known objects: %d candidates after first-pass filter", len(tasks))
-    # Horizons asks for one request at a time per client: go sequentially.
     ephs = [horizons_positions(t[1], t[3]) for t in tasks]
     for (grp, name, kind, _), eph_list in zip(tasks, ephs, strict=True):
         eph = {p["mjd"]: p for p in eph_list}
@@ -238,7 +213,6 @@ def known_small_bodies(exposures: list[dict], ra: float, dec: float, size_arcmin
 
 
 def gaia_movers(ra: float, dec: float, size_arcmin: float, min_pm_masyr: float = 50, gmax: float = 19) -> list[dict]:
-    """Gaia DR3 stars in the field with significant proper motion (cached)."""
     radius = size_arcmin / 60 / 2 * math.sqrt(2)
 
     def compute() -> list[dict]:
@@ -271,7 +245,7 @@ WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra:.6f}, {dec:.6f}, {
 
     try:
         return cached_json("gaia", (round(ra, 5), round(dec, 5), round(radius, 4), min_pm_masyr, gmax), compute)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("Gaia query failed: %s", exc)
         return []
 
@@ -285,7 +259,6 @@ def _finite_or_none(v) -> float | None:
 
 
 def propagate_gaia(star: dict, mjd: float) -> tuple[float, float]:
-    """Proper-motion-only propagation from the Gaia reference epoch (no parallax)."""
     years = Time(mjd, format="mjd").jyear - star["ref_epoch"]
     dec = star["dec"] + star["pmdec"] * years / 3.6e6
     ra = star["ra"] + star["pmra"] * years / 3.6e6 / max(math.cos(math.radians(star["dec"])), 1e-6)

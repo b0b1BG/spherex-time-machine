@@ -1,10 +1,3 @@
-"""'New this week': build fields from the most recent exposures in the archive.
-
-Picks the newest Level 2 exposures (by observation time), keeps those near the
-ecliptic (where asteroids are plentiful), spreads them out on the sky, and builds a
-field at each. The web app's /api/featured lists fields built in the last 7 days.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -37,7 +30,6 @@ def build_weekly(n: int = 3, size: float = 15.0, max_ecl_lat: float = 10.0) -> l
         lat = SkyCoord(ra * u.deg, dec * u.deg).transform_to(GeocentricTrueEcliptic()).lat.deg
         if abs(lat) > max_ecl_lat:
             continue
-        # keep picks at least 5 degrees apart
         if all(math.hypot((ra - a) * math.cos(math.radians(dec)), dec - b) > 5 for a, b in picks):
             picks.append((ra, dec))
         if len(picks) >= n:
